@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Back card, slightly rotated feel via offset and transparency -->
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.35"
+        android:pathData="M37,33h38a5,5 0,0 1,5 5v26a5,5 0,0 1,-5 5h-38a5,5 0,0 1,-5 -5v-26a5,5 0,0 1,5 -5z" />
+    <!-- Front voucher with side notches -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M31,41h46a4,4 0,0 1,4 4v7a5,5 0,0 0,0 10v7a4,4 0,0 1,-4 4h-46a4,4 0,0 1,-4 -4v-7a5,5 0,0 0,0 -10v-7a4,4 0,0 1,4 -4z" />
+    <!-- Perforation -->
+    <path android:fillColor="#7C3AED"
+        android:pathData="M63,45h2v3h-2zM63,51h2v3h-2zM63,57h2v3h-2zM63,63h2v3h-2zM63,69h2v2h-2z" />
+    <!-- Euro sign -->
+    <path android:fillColor="#4F46E5"
+        android:pathData="M49.5,48.5c-4.2,0 -7.6,2.6 -8.8,6.5h-3.2v2.4h2.8c0,0.2 0,0.4 0,0.6s0,0.4 0,0.6h-2.8v2.4h3.2c1.2,3.9 4.6,6.5 8.8,6.5c1.9,0 3.6,-0.5 5,-1.5l-1.2,-2.3c-1.1,0.7 -2.4,1.1 -3.8,1.1c-2.6,0 -4.8,-1.5 -5.8,-3.8h6.8v-2.4h-7.4c0,-0.2 0,-0.4 0,-0.6s0,-0.4 0,-0.6h7.4v-2.4h-6.8c1,-2.3 3.2,-3.8 5.8,-3.8c1.4,0 2.7,0.4 3.8,1.1l1.2,-2.3c-1.4,-1 -3.1,-1.5 -5,-1.5z" />
+</vector>
