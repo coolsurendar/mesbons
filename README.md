@@ -1,7 +1,7 @@
 # Mes Bons
 
-Personal Android app to keep BoursoBank vouchers (bons d'achat, e-cartes cadeaux, CinéCartes) in one place,
-track what's left on them, and get reminded before they expire.
+Personal Android app to keep BoursoBank vouchers (bons d'achat, e-cartes cadeaux, CinéCartes) and purchase
+receipts in one place, track what's left on vouchers and warranties, and get reminded before they expire.
 
 ## What it does
 
@@ -14,7 +14,23 @@ track what's left on them, and get reminded before they expire.
 - **Record a use / Set balance / Check balance online / Mark as fully used**, with a usage history.
 - **Reminders** at 30, 7, 1 and 0 days before expiry (checked daily around 09:00 and whenever the app opens).
 
-Data is stored only on the phone for now (Phase 1). Sharing between both phones (Firebase) is Phase 3.
+### Receipts tab
+
+- **Scan** a paper receipt with Google's document scanner (auto-crop, several pages), **choose photos** you
+  already took, **share photos** to the app, or **import a PDF invoice** (Amazon, Fnac, Darty...).
+- Store, purchase date and total are read on the phone (ML Kit text recognition / PDF text) to prefill the form.
+- Warranty presets (2 years = French legal conformity guarantee, the default) and return-window presets.
+- Reminders 30 and 7 days before a warranty ends, and 3 days before / on the last return day.
+- Search, filters (under warranty, can return, ended, archived), full-screen zoomable photos.
+- **Share as PDF** for after-sales service; archive instead of deleting.
+
+A PDF shared to the app is classified automatically: a voucher if it has a code and value/expiry, otherwise a receipt.
+
+### Backup
+
+Settings (gear icon) → Backup: one zip with the database, voucher PDFs and receipt photos, saved wherever you
+choose (e.g. Google Drive); restore it on a new phone. Data is otherwise stored only on the phone; sharing between
+both phones (Firebase) is planned.
 
 ## Build
 
@@ -46,6 +62,9 @@ so the daily reminder isn't delayed.
 | Path | What |
 |---|---|
 | `importer/VoucherTextParser.kt` | Pure-Kotlin parser for the PDF text (unit-tested) |
+| `importer/ReceiptTextParser.kt` | Store / date / total from receipt OCR or invoice text (unit-tested) |
+| `importer/ReceiptImporter.kt` | Photos, scans and invoice PDFs → receipt drafts |
+| `backup/BackupManager.kt` | Zip export / restore of all data |
 | `importer/PdfVoucherImporter.kt` | PDF text + links (PdfBox), barcode detection (ML Kit) |
 | `data/` | Room entities (`Voucher`, `Usage`), DAO, repository, PDF storage |
 | `reminder/ExpiryReminders.kt` | WorkManager daily check + notifications |

@@ -20,8 +20,10 @@ import androidx.work.WorkerParameters
 import fr.personal.mesbons.MainActivity
 import fr.personal.mesbons.MesBonsApp
 import fr.personal.mesbons.R
+import fr.personal.mesbons.data.Receipt
 import fr.personal.mesbons.data.Voucher
 import fr.personal.mesbons.data.VoucherStatus
+import fr.personal.mesbons.ui.common.DISPLAY_DATE
 import fr.personal.mesbons.ui.common.formatValue
 import java.time.Duration
 import java.time.LocalDate
@@ -35,9 +37,16 @@ import java.util.concurrent.TimeUnit
  */
 val REMINDER_THRESHOLDS = listOf(30, 7, 1, 0)
 
-/** The threshold a voucher has reached today, or null if it is more than 30 days away / already expired. */
-fun reminderThresholdFor(daysLeft: Long): Int? =
-    REMINDER_THRESHOLDS.lastOrNull { daysLeft <= it }.takeIf { daysLeft >= 0 }
+/** Receipts: remind 30 and 7 days before the warranty ends, and 3 days before / on the last return day. */
+val WARRANTY_THRESHOLDS = listOf(30, 7)
+val RETURN_THRESHOLDS = listOf(3, 0)
+
+/** The threshold reached today, or null if the date is further away than the first one / already past. */
+fun reminderThresholdFor(daysLeft: Long, thresholds: List<Int> = REMINDER_THRESHOLDS): Int? =
+    thresholds.lastOrNull { daysLeft <= it }.takeIf { daysLeft >= 0 }
+
+/** True when [threshold] hasn't been notified yet (each one fires once, smaller ones after larger ones). */
+private fun isNew(threshold: Int, alreadyNotified: Int?) = alreadyNotified == null || threshold < alreadyNotified
 
 class ExpiryReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -50,12 +59,33 @@ class ExpiryReminderWorker(context: Context, params: WorkerParameters) : Corouti
                 val daysLeft = voucher.daysLeft(today) ?: return@forEach
                 val threshold = reminderThresholdFor(daysLeft) ?: return@forEach
                 val alreadyNotified = voucher.lastReminderDays
-                if (alreadyNotified == null || threshold < alreadyNotified) {
+                if (isNew(threshold, alreadyNotified)) {
                     Notifications.showExpiry(applicationContext, voucher, daysLeft)
                     repository.setLastReminder(voucher.id, threshold)
                 }
             }
+        checkReceipts(today)
         return Result.success()
+    }
+
+    private suspend fun checkReceipts(today: LocalDate) {
+        val receipts = (applicationContext as MesBonsApp).container.receipts
+        receipts.getAll().filter { !it.archived }.forEach { receipt ->
+            receipt.returnDaysLeft(today)?.let { days ->
+                val threshold = reminderThresholdFor(days, RETURN_THRESHOLDS)
+                if (threshold != null && isNew(threshold, receipt.lastReturnReminderDays)) {
+                    Notifications.showReturn(applicationContext, receipt, days)
+                    receipts.setReturnReminder(receipt.id, threshold)
+                }
+            }
+            receipt.warrantyDaysLeft(today)?.let { days ->
+                val threshold = reminderThresholdFor(days, WARRANTY_THRESHOLDS)
+                if (threshold != null && isNew(threshold, receipt.lastWarrantyReminderDays)) {
+                    Notifications.showWarranty(applicationContext, receipt, days)
+                    receipts.setWarrantyReminder(receipt.id, threshold)
+                }
+            }
+        }
     }
 }
 
@@ -86,37 +116,65 @@ object ReminderScheduler {
 object Notifications {
     private const val CHANNEL_ID = "expiry"
     const val EXTRA_VOUCHER_ID = "voucherId"
+    const val EXTRA_RECEIPT_ID = "receiptId"
+
+    /** Receipt notification ids live above voucher ids so they never collide. */
+    private const val RECEIPT_ID_BASE = 1_000_000
 
     fun createChannel(context: Context) {
-        val channel = NotificationChannel(CHANNEL_ID, "Expiry reminders", NotificationManager.IMPORTANCE_DEFAULT)
-            .apply { description = "Reminders before a voucher expires" }
+        val channel = NotificationChannel(CHANNEL_ID, "Reminders", NotificationManager.IMPORTANCE_DEFAULT)
+            .apply { description = "Vouchers about to expire, warranties ending, return deadlines" }
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
     fun showExpiry(context: Context, voucher: Voucher, daysLeft: Long) {
-        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
-        if (!granted) return
-
         val whenText = when (daysLeft) {
             0L -> "expires today"
             1L -> "expires tomorrow"
             else -> "expires in $daysLeft days"
         }
+        post(
+            context, voucher.id.toInt(), EXTRA_VOUCHER_ID, voucher.id,
+            title = "${voucher.brand} $whenText",
+            text = "${formatValue(voucher, voucher.remainingValue)} left — plan to use it",
+        )
+    }
+
+    fun showReturn(context: Context, receipt: Receipt, daysLeft: Long) {
+        post(
+            context, RECEIPT_ID_BASE + receipt.id.toInt() * 2 + 1, EXTRA_RECEIPT_ID, receipt.id,
+            title = if (daysLeft == 0L) "Last day to return ${receipt.title()}" else "$daysLeft days left to return ${receipt.title()}",
+            text = "Still happy with it? After that, ${receipt.store.ifBlank { "the store" }} may not take it back.",
+        )
+    }
+
+    fun showWarranty(context: Context, receipt: Receipt, daysLeft: Long) {
+        post(
+            context, RECEIPT_ID_BASE + receipt.id.toInt() * 2, EXTRA_RECEIPT_ID, receipt.id,
+            title = "Warranty on ${receipt.title()} ends in $daysLeft days",
+            text = "Check it still works properly — repairs are free until ${receipt.warrantyEnd?.format(DISPLAY_DATE)}.",
+        )
+    }
+
+    private fun post(context: Context, notificationId: Int, extraKey: String, targetId: Long, title: String, text: String) {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) return
         val openIntent = Intent(context, MainActivity::class.java)
-            .putExtra(EXTRA_VOUCHER_ID, voucher.id)
+            .putExtra(extraKey, targetId)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pendingIntent = PendingIntent.getActivity(
-            context, voucher.id.toInt(), openIntent,
+            context, notificationId, openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("${voucher.brand} $whenText")
-            .setContentText("${formatValue(voucher, voucher.remainingValue)} left — plan to use it")
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .build()
-        NotificationManagerCompat.from(context).notify(voucher.id.toInt(), notification)
+        NotificationManagerCompat.from(context).notify(notificationId, notification)
     }
 }

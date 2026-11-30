@@ -30,9 +30,13 @@ data class ImportResult(
 
 class PdfVoucherImporter(private val context: Context) {
 
-    suspend fun import(uri: Uri): ImportResult = withContext(Dispatchers.IO) {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: error("Cannot read the selected file")
+    suspend fun readBytes(uri: Uri): ByteArray = withContext(Dispatchers.IO) {
+        context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Cannot read the selected file")
+    }
+
+    suspend fun import(uri: Uri): ImportResult = import(readBytes(uri))
+
+    suspend fun import(bytes: ByteArray): ImportResult = withContext(Dispatchers.IO) {
         val (text, links) = PDDocument.load(bytes).use { doc ->
             val links = doc.pages.flatMap { page ->
                 page.annotations.filterIsInstance<PDAnnotationLink>()

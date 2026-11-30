@@ -13,8 +13,8 @@ android {
         applicationId = "fr.personal.mesbons"
         minSdk = 29
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
         // Both target phones (Galaxy S20 / S23) are 64-bit ARM; skipping other ABIs halves the APK.
         ndk { abiFilters += "arm64-v8a" }
     }
@@ -72,6 +72,8 @@ dependencies {
     implementation(libs.gms.code.scanner)
     implementation(libs.zxing.core)
     implementation(libs.coroutines.play.services)
+    implementation(libs.mlkit.document.scanner)
+    implementation(libs.mlkit.text.recognition)
 
     testImplementation(libs.junit)
 }

@@ -1,6 +1,7 @@
 package fr.personal.mesbons.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
@@ -21,6 +22,37 @@ class Converters {
 
     @TypeConverter
     fun toDate(epochDay: Long?): LocalDate? = epochDay?.let(LocalDate::ofEpochDay)
+
+    /** File names never contain a newline, so it is a safe separator. */
+    @TypeConverter
+    fun fromList(values: List<String>): String = values.joinToString("\n")
+
+    @TypeConverter
+    fun toList(value: String): List<String> = if (value.isEmpty()) emptyList() else value.split("\n")
+}
+
+@Dao
+abstract class ReceiptDao {
+    @Query("SELECT * FROM receipts ORDER BY purchaseDate DESC, id DESC")
+    abstract fun observeAll(): Flow<List<Receipt>>
+
+    @Query("SELECT * FROM receipts WHERE id = :id")
+    abstract fun observe(id: Long): Flow<Receipt?>
+
+    @Query("SELECT * FROM receipts WHERE id = :id")
+    abstract suspend fun get(id: Long): Receipt?
+
+    @Query("SELECT * FROM receipts")
+    abstract suspend fun getAll(): List<Receipt>
+
+    @Insert
+    abstract suspend fun insert(receipt: Receipt): Long
+
+    @Update
+    abstract suspend fun update(receipt: Receipt)
+
+    @Delete
+    abstract suspend fun delete(receipt: Receipt)
 }
 
 @Dao
@@ -62,13 +94,22 @@ abstract class VoucherDao {
     }
 }
 
-@Database(entities = [Voucher::class, Usage::class], version = 1, exportSchema = true)
+/** v2 adds receipts; the migration only creates the new table, so existing vouchers are kept. */
+@Database(
+    entities = [Voucher::class, Usage::class, Receipt::class],
+    version = 2,
+    exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun voucherDao(): VoucherDao
+    abstract fun receiptDao(): ReceiptDao
 
     companion object {
+        const val NAME = "mes-bons.db"
+
         fun build(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "mes-bons.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, NAME).build()
     }
 }

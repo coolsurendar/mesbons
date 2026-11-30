@@ -37,6 +37,8 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -88,6 +90,7 @@ fun VoucherListScreen(
     onImportPdf: () -> Unit,
     onScan: () -> Unit,
     onAddManually: () -> Unit,
+    onOpenSettings: () -> Unit = {},
 ) {
     var filter by rememberSaveable { mutableStateOf(Filter.ACTIVE) }
     var addSheet by remember { mutableStateOf(false) }
@@ -112,11 +115,10 @@ fun VoucherListScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Text(
-                    "Mes Bons",
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) {
+                    Text("Mes Bons", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onOpenSettings) { Icon(Icons.Outlined.Settings, "Backup & settings") }
+                }
             }
             item { SummaryCard(vouchers, today) }
             if (vouchers.isEmpty()) {
