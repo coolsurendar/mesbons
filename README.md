@@ -62,10 +62,19 @@ so the daily reminder isn't delayed.
 | Path | What |
 |---|---|
 | `importer/VoucherTextParser.kt` | Pure-Kotlin parser for the PDF text (unit-tested) |
+| `importer/PdfVoucherImporter.kt` | PDF text + links (PdfBox), barcode detection (ML Kit) |
+| `importer/BrandLogos.kt` | Brand logos cropped from the voucher PDF |
 | `importer/ReceiptTextParser.kt` | Store / date / total from receipt OCR or invoice text (unit-tested) |
 | `importer/ReceiptImporter.kt` | Photos, scans and invoice PDFs → receipt drafts |
+| `data/` | Room entities (`Voucher`, `Usage`, `Receipt`), DAOs, repositories, file storage |
+| `reminder/ExpiryReminders.kt` | WorkManager daily check + notifications (vouchers, warranties, returns) |
 | `backup/BackupManager.kt` | Zip export / restore of all data |
-| `importer/PdfVoucherImporter.kt` | PDF text + links (PdfBox), barcode detection (ML Kit) |
-| `data/` | Room entities (`Voucher`, `Usage`), DAO, repository, PDF storage |
-| `reminder/ExpiryReminders.kt` | WorkManager daily check + notifications |
-| `ui/` | Compose screens: list, detail, edit, checkout |
+| `ui/` | Compose screens: vouchers (list, detail, edit, checkout), receipts, backup settings |
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md): stack, data model, import / reminder / backup flows
+- [Decisions](docs/DECISIONS.md): why things are built the way they are, and lessons learned
+- [Testing](docs/TESTING.md): unit tests and manual checks
+- [Roadmap](docs/ROADMAP.md): sync, Play Store publishing, ideas
+- [Changelog](CHANGELOG.md)
